@@ -1,9 +1,8 @@
-import React, { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 
 const UserManagement = () => {
   const [users, setUsers] = useState([]);
-  const [filteredUsers, setFilteredUsers] = useState([]);
   const [activeTab, setActiveTab] = useState('All Users');
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedUser, setSelectedUser] = useState(null);
@@ -25,28 +24,30 @@ const UserManagement = () => {
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
-  const fetchAllUsersData = async () => {
-    try {
-      setLoading(true);
-      setError(null);
-      const response = await fetch('http://localhost:5000/api/admin/users');
-      
-      if (!response.ok) {
-        throw new Error('Failed to retrieve system users from server');
-      }
-      const data = await response.json();
-      setUsers(data);
-      setFilteredUsers(data);
-    } catch (err) {
-      setError(err.message);
-    } finally {
-      setLoading(false);
+  const fetchAllUsersData = useCallback(async () => {
+  try {
+    setLoading(true);
+    setError(null);
+    const response = await fetch('http://localhost:5000/api/admin/users');
+    
+    if (!response.ok) {
+      throw new Error('Failed to retrieve system users from server');
     }
-  };
+    const data = await response.json();
+    setUsers(data);
+  } catch (err) {
+    setError(err.message);
+  } finally {
+    setLoading(false);
+  }
+}, []); // An empty array here keeps the function completely stable
 
-  useEffect(() => {
-    fetchAllUsersData();
-  }, []);
+// 3. Your useEffect hook stays clean and safe
+useEffect(() => {
+  (async () => {
+    await fetchAllUsersData();
+  })();
+}, [fetchAllUsersData]); // The linter is happy now because fetchAllUsersData never changes unexpectedly
 
   const handleBanUserAction = async (userid, duration) => {
     try {
@@ -70,29 +71,26 @@ const UserManagement = () => {
     }
   };
 
-  useEffect(() => {
-    let result = users;
+  // --- RECONCILED FILTER LOGIC (Calculated directly inline during rendering) ---
+  let filteredUsers = users;
 
-    // 1. Filter by Role Distribution Tabs
-    if (activeTab !== 'All Users') {
-      result = result.filter(
-        (u) => u.role && u.role.toLowerCase() === activeTab.toLowerCase()
-      );
-    }
+  // 1. Filter by Role Distribution Tabs
+  if (activeTab !== 'All Users') {
+    filteredUsers = filteredUsers.filter(
+      (u) => u.role && u.role.toLowerCase() === activeTab.toLowerCase()
+    );
+  }
 
-    // 2. Filter by Search Query Fields (Unique Token, Name, or Email Address)
-    if (searchTerm.trim() !== '') {
-      const term = searchTerm.toLowerCase();
-      result = result.filter(
-        (u) =>
-          (u.unique_token || '').toLowerCase().includes(term) ||
-          (u.name || '').toLowerCase().includes(term) ||
-          (u.email || '').toLowerCase().includes(term)
-      );
-    }
-
-    setFilteredUsers(result);
-  }, [activeTab, searchTerm, users]);
+  // 2. Filter by Search Query Fields (Unique Token, Name, or Email Address)
+  if (searchTerm.trim() !== '') {
+    const term = searchTerm.toLowerCase();
+    filteredUsers = filteredUsers.filter(
+      (u) =>
+        (u.unique_token || '').toLowerCase().includes(term) ||
+        (u.name || '').toLowerCase().includes(term) ||
+        (u.email || '').toLowerCase().includes(term)
+    );
+  }
 
   // Helper helper badge styling function for corresponding user types
   const getUserTypeClass = (role) => {

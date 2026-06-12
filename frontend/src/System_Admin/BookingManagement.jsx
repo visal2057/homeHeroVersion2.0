@@ -1,10 +1,9 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom'; // Added Link for seamless dashboard routing
 
 const BookingsManagement = () => {
   // Frontend component states
   const [bookings, setBookings] = useState([]);
-  const [filteredBookings, setFilteredBookings] = useState([]);
   const [activeTab, setActiveTab] = useState('All Bookings');
   const [searchTerm, setSearchTerm] = useState('');
   const [dateRange, setDateRange] = useState('All Time'); // Added for the date-range picker constraint
@@ -24,7 +23,6 @@ const BookingsManagement = () => {
         }
         const data = await response.json();
         setBookings(data);
-        setFilteredBookings(data);
       } catch (err) {
         setError(err.message);
       } finally {
@@ -35,52 +33,48 @@ const BookingsManagement = () => {
     fetchBookings();
   }, []);
 
-  // Handle client-side filtering combined with Search Inputs, Tabs, and Date Range Picker
-  useEffect(() => {
-    let result = bookings;
+  // --- CALC FILTERED DATA ON THE FLY (Fixes React 19 Cascading Render Warning) ---
+  let filteredBookings = bookings;
 
-    // 1. Filter by Status Tab Selection
-    if (activeTab !== 'All Bookings') {
-      result = result.filter(
-        (b) => b.status && b.status.toLowerCase() === activeTab.toLowerCase()
-      );
-    }
+  // 1. Filter by Status Tab Selection
+  if (activeTab !== 'All Bookings') {
+    filteredBookings = filteredBookings.filter(
+      (b) => b.status && b.status.toLowerCase() === activeTab.toLowerCase()
+    );
+  }
 
-    // 2. Filter by Search Query (Matches Reference ID, Client Name, SP Provider Name, or Category)
-    if (searchTerm.trim() !== '') {
-      const term = searchTerm.toLowerCase();
-      result = result.filter(
-        (b) =>
-          (b.booking_reference || '').toLowerCase().includes(term) ||
-          (b.client_name || '').toLowerCase().includes(term) ||
-          (b.service_provider_name || '').toLowerCase().includes(term) ||
-          (b.service_category || '').toLowerCase().includes(term)
-      );
-    }
+  // 2. Filter by Search Query (Matches Reference ID, Client Name, SP Provider Name, or Category)
+  if (searchTerm.trim() !== '') {
+    const term = searchTerm.toLowerCase();
+    filteredBookings = filteredBookings.filter(
+      (b) =>
+        (b.booking_reference || '').toLowerCase().includes(term) ||
+        (b.client_name || '').toLowerCase().includes(term) ||
+        (b.service_provider_name || '').toLowerCase().includes(term) ||
+        (b.service_category || '').toLowerCase().includes(term)
+    );
+  }
 
-    // 3. Filter by Operational Date Range Constraint
-    if (dateRange !== 'All Time') {
-      const now = new Date();
-      result = result.filter((b) => {
-        const targetBookingDate = b.booking_date ? new Date(b.booking_date) : null;
-        if (!targetBookingDate) return false;
-        
-        if (dateRange === 'This Month') {
-          const firstDayThisMonth = new Date(now.getFullYear(), now.getMonth(), 1);
-          const lastDayThisMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0, 23, 59, 59);
-          return targetBookingDate >= firstDayThisMonth && targetBookingDate <= lastDayThisMonth;
-        }
-        if (dateRange === 'Last Month') {
-          const firstDayLastMonth = new Date(now.getFullYear(), now.getMonth() - 1, 1);
-          const lastDayLastMonth = new Date(now.getFullYear(), now.getMonth(), 0, 23, 59, 59);
-          return targetBookingDate >= firstDayLastMonth && targetBookingDate <= lastDayLastMonth;
-        }
-        return true;
-      });
-    }
-
-    setFilteredBookings(result);
-  }, [activeTab, searchTerm, dateRange, bookings]);
+  // 3. Filter by Operational Date Range Constraint
+  if (dateRange !== 'All Time') {
+    const now = new Date();
+    filteredBookings = filteredBookings.filter((b) => {
+      const targetBookingDate = b.booking_date ? new Date(b.booking_date) : null;
+      if (!targetBookingDate) return false;
+      
+      if (dateRange === 'This Month') {
+        const firstDayThisMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+        const lastDayThisMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0, 23, 59, 59);
+        return targetBookingDate >= firstDayThisMonth && targetBookingDate <= lastDayThisMonth;
+      }
+      if (dateRange === 'Last Month') {
+        const firstDayLastMonth = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+        const lastDayLastMonth = new Date(now.getFullYear(), now.getMonth(), 0, 23, 59, 59);
+        return targetBookingDate >= firstDayLastMonth && targetBookingDate <= lastDayLastMonth;
+      }
+      return true;
+    });
+  }
 
   // Helper helper to convert database timestamps into readable localized dates & times (with AM/PM)
   const formatBookingDateTime = (timestamp) => {
@@ -151,7 +145,6 @@ const BookingsManagement = () => {
           </div>
 
           <nav className="hidden md:flex items-center gap-1">
-            {/* Dashboard Link */}
             <Link
               to="/admin/system"
               className="px-3 py-1.5 rounded-lg text-xs font-bold transition-all text-emerald-100 hover:text-white hover:bg-emerald-800/50"
@@ -159,7 +152,6 @@ const BookingsManagement = () => {
               Dashboard
             </Link>
             
-            {/* Bookings Link - ACTIVE */}
             <Link
               to="/admin/bookings"
               className="px-3 py-1.5 rounded-lg text-xs font-bold transition-all bg-emerald-500 text-white shadow-sm"
@@ -167,7 +159,6 @@ const BookingsManagement = () => {
               Bookings
             </Link>
             
-            {/* User Management Link */}
             <Link
               to="/admin/users"
               className="px-3 py-1.5 rounded-lg text-xs font-bold transition-all text-emerald-100 hover:text-white hover:bg-emerald-800/50"
@@ -175,7 +166,6 @@ const BookingsManagement = () => {
               User management
             </Link>
             
-            {/* Announcements Link */}
             <Link
               to="/admin/announcements"
               className="px-3 py-1.5 rounded-lg text-xs font-bold transition-all text-emerald-100 hover:text-white hover:bg-emerald-800/50"
@@ -232,7 +222,7 @@ const BookingsManagement = () => {
         </div>
       </header>
 
-      {/* --- MAIN PAGE CONTENT (Stretched completely to full window layout width) --- */}
+      {/* --- MAIN PAGE CONTENT --- */}
       <main className="flex-grow w-full max-w-[1280px] mx-auto px-6 py-8">
         <header className="flex justify-between items-end mb-12">
           <div className="flex flex-col gap-1">
@@ -241,7 +231,6 @@ const BookingsManagement = () => {
           </div>
         </header>
 
-        {/* Data Loading and Error Screen Handlers */}
         {loading ? (
           <div className="text-center py-12 text-[#3d4a42] font-semibold">Loading system table parameters...</div>
         ) : error ? (
@@ -266,7 +255,7 @@ const BookingsManagement = () => {
               ))}
             </div>
 
-            {/* Dynamic Search Box and Functional Toolbar controls */}
+            {/* Dynamic Search Box Controls */}
             <div className="p-6 flex flex-col md:flex-row gap-3 justify-between items-start md:items-center bg-[#f2f4f6]/50">
               <div className="flex flex-col sm:flex-row gap-3 items-center w-full md:w-auto">
                 <div className="relative min-w-[260px]">
@@ -282,7 +271,6 @@ const BookingsManagement = () => {
                   />
                 </div>
 
-                {/* Operational improvement feature: Date Range Picker component filter */}
                 <div className="relative">
                   <select
                     value={dateRange}
@@ -304,7 +292,7 @@ const BookingsManagement = () => {
               </button>
             </div>
 
-            {/* Live Synchronized Rows Layout */}
+            {/* Layout Rows */}
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse">
                 <thead className="bg-[#f2f4f6] text-[#3d4a42] uppercase text-[10px] font-bold tracking-widest">
@@ -329,11 +317,9 @@ const BookingsManagement = () => {
                   ) : (
                     filteredBookings.map((booking) => (
                       <tr key={booking.booking_id} className="hover:bg-[#f2f4f6]/30 transition-colors group">
-                        {/* Reference Num */}
                         <td className="px-6 py-4 text-sm font-semibold text-[#006948]">
                           {booking.booking_reference}
                         </td>
-                        {/* Service Category */}
                         <td className="px-6 py-4">
                           <div className="flex items-center gap-3">
                             <span className="material-symbols-outlined text-[#006948] text-xl">
@@ -342,7 +328,6 @@ const BookingsManagement = () => {
                             <span className="text-sm font-semibold">{booking.service_category}</span>
                           </div>
                         </td>
-                        {/* Job Type column highlighting Open Requests vs Direct requests */}
                         <td className="px-6 py-4 text-sm font-medium whitespace-nowrap">
                           <span className={`px-2 py-0.5 rounded text-xs ${
                             booking.job_type === 'Direct job' 
@@ -352,11 +337,9 @@ const BookingsManagement = () => {
                             {booking.job_type}
                           </span>
                         </td>
-                        {/* Client Name */}
                         <td className="px-6 py-4 text-sm text-[#191c1e] font-medium">
                           {booking.client_name}
                         </td>
-                        {/* Service Provider Name */}
                         <td className="px-6 py-4 text-sm text-[#191c1e]">
                           {!booking.service_provider_name || booking.service_provider_name === 'Unassigned' ? (
                             <span className="text-slate-400 italic font-normal">Awaiting Pickup</span>
@@ -364,17 +347,14 @@ const BookingsManagement = () => {
                             booking.service_provider_name
                           )}
                         </td>
-                        {/* Modified: Renders the new single combined Booking Date column */}
                         <td className="px-6 py-4 text-[#191c1e] text-sm font-medium">
                           {formatBookingDateTime(booking.booking_date)}
                         </td>
-                        {/* Status Check badge */}
                         <td className="px-6 py-4">
                           <span className={`px-3 py-1 rounded-full text-[10px] font-bold uppercase tracking-tight ${getStatusBadgeClass(booking.status)}`}>
                             {booking.status}
                           </span>
                         </td>
-                        {/* Options trigger list */}
                         <td className="px-6 py-4 text-right whitespace-nowrap">
                           <div className="inline-flex items-center gap-2">
                             <button className="material-symbols-outlined text-[#3d4a42] hover:bg-[#e6e8ea] p-1 rounded transition-colors">
@@ -389,7 +369,6 @@ const BookingsManagement = () => {
               </table>
             </div>
 
-            {/* Standard Pagination segment */}
             <div className="px-6 py-3 bg-[#f2f4f6] border-t border-[#bccac0]/10 flex justify-between items-center">
               <span className="text-xs font-medium text-[#3d4a42]">
                 Showing {filteredBookings.length} of {bookings.length} bookings entries

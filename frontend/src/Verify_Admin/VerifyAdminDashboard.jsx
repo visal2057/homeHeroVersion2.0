@@ -1,7 +1,7 @@
-import { useState, useEffect } from 'react';
+import { useState} from 'react';
 import { useNavigate } from 'react-router-dom';
 // Import the shared component from your new components folder
-import {GlobalToast} from './components/GlobalToast';
+import {GlobalToast} from '../components/GlobalToast';
 
 const mockLinks = [
   { label: 'Overview', href: '#', active: true },
@@ -12,16 +12,16 @@ const mockLinks = [
 
 function VerifyAdminDashboard() {
   const navigate = useNavigate();
-  const [adminName, setAdminName] = useState('Verification Admin');
+  
+  // FIXED: Lazy initialization reads localStorage immediately on mount without triggering an effect error
+  const [adminName] = useState(() => {
+    return localStorage.getItem('adminUsername') || 'verify_admin';
+  });
+  
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
 
   // Global State for Custom Toast System
   const [toast, setToast] = useState({ show: false, isVisible: false, type: 'success', message: '' });
-
-  useEffect(() => {
-    const savedName = localStorage.getItem('adminUsername') || 'verify_admin';
-    setAdminName(savedName);
-  }, []);
 
   // Universal Call Trigger Rule to execute dynamic notifications anywhere
   const triggerToast = (message, type = 'success', duration = 2500) => {
@@ -118,7 +118,7 @@ function VerifyAdminDashboard() {
                       <span>Log out</span>
                     </button>
                   </div>
-                </>
+                </                >
               )}
             </div>
           </div>
